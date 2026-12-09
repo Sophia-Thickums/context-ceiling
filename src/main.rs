@@ -203,7 +203,7 @@ fn wait_up(child: &mut Child, port: u16, timeout_s: u64, log: &str) -> Result<()
         }
         if let Ok(Some(st)) = child.try_wait() {
             let tail: Vec<String> = log_tail(log, 200).into_iter().filter(|l| interesting(l)).collect();
-            let msg = tail.last().cloned().unwrap_or_else(|| format!("exit {st}"));
+            let msg = tail.last().cloned().unwrap_or_else(|| format!("{st}"));
             return Err(msg);
         }
         sleep(Duration::from_millis(700));
@@ -224,6 +224,25 @@ fn main() {
             std::process::exit(2);
         }
     };
+
+    // ★ REFUSE IF THE PORT IS ALREADY IN USE. Without this, a server left running on the same port
+    // answers /health for us, every step "succeeds" against a process we did not start, and the
+    // table describes somebody else's model. Measured: a concurrent run made a deliberately broken
+    // server binary report a normal-looking row instead of the start failure it should have shown.
+    if TcpStream::connect_timeout(
+        &format!("127.0.0.1:{}", a.port).parse().unwrap(),
+        Duration::from_millis(400),
+    )
+    .is_ok()
+    {
+        eprintln!(
+            "context-ceiling: something is already listening on port {}.\n\
+             Refusing to run: it would answer our health checks and the results would describe\n\
+             that process, not the server we start. Stop it, or pass a different --port.",
+            a.port
+        );
+        std::process::exit(2);
+    }
 
     let reps = (a.probe_tokens * 4 / UNIT.len()).max(1);
     let prompt = format!(
