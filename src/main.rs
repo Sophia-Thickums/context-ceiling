@@ -374,3 +374,31 @@ fn json_str(s: &str) -> String {
     o.push('"');
     o
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The one piece of parsing that can silently mislead: a missing key must be None, not zero.
+    #[test]
+    fn json_num_reads_a_value_and_refuses_to_invent_one() {
+        let doc = r#"{"timings":{"prompt_n":3557,"prompt_per_second":789.04,"predicted_per_second":34.9}}"#;
+        assert_eq!(json_num(doc, "prompt_per_second"), Some(789.04));
+        assert_eq!(json_num(doc, "predicted_per_second"), Some(34.9));
+        // ★ a key that is absent must be None. Returning 0.0 here would print a real-looking
+        // "0.0 t/s" instead of a dash, and a failed run would read as a slow one.
+        assert_eq!(json_num(doc, "prompt_per_second_NOPE"), None);
+    }
+
+    #[test]
+    fn json_num_handles_negative_and_exponent_forms() {
+        assert_eq!(json_num(r#"{"a":-12.5}"#, "a"), Some(-12.5));
+        assert_eq!(json_num(r#"{"a":1e3}"#, "a"), Some(1000.0));
+    }
+
+    #[test]
+    fn vram_reader_returns_something_on_linux() {
+        // not asserting a number - this box may have no amdgpu - only that it does not panic
+        let _ = vram_used();
+    }
+}
