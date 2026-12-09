@@ -1,0 +1,17 @@
+[package]
+name = "context-ceiling"
+version = "0.1.0"
+edition = "2021"
+description = "Find the context size where a llama.cpp server stops working, and what each step costs."
+license = "MIT"
+
+[[bin]]
+name = "context-ceiling"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
